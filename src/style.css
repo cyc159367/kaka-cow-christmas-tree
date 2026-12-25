@@ -9,7 +9,12 @@
 }
 
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #02040a; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #02040a; overscroll-behavior: none; }
+#scene { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+#loader { position: fixed; inset: 0; z-index: 9; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: radial-gradient(ellipse at 50% 65%, #0a1626 0%, #02040a 70%); color: var(--gold); font-family: var(--sans); letter-spacing: .45em; font-size: 13px; transition: opacity .9s ease; }
+#loader.done { opacity: 0; pointer-events: none; }
+.loader-star { font-size: 44px; animation: loaderPulse 1.4s ease-in-out infinite; text-shadow: 0 0 24px rgba(255,200,110,.8); }
+@keyframes loaderPulse { 50% { transform: scale(1.25) rotate(20deg); opacity: .65; } }
 #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 
 #hud { position: fixed; inset: 0; pointer-events: none; font-family: var(--sans); color: var(--text); }
@@ -67,3 +72,22 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #02040a; }
 #kaka-btn:hover { background: rgba(246,212,138,.22); }
 #kaka-btn:active { transform: scale(.96); }
 .credit { position: absolute; right: 22px; bottom: 10px; font-size: 10px; color: rgba(220,225,235,.35); }
+
+#guide-toggle { display: none; position: absolute; left: calc(10px + env(safe-area-inset-left)); bottom: calc(10px + env(safe-area-inset-bottom)); pointer-events: auto; cursor: pointer; padding: 8px 14px; border-radius: 999px; font-size: 12px; color: var(--text); background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(8px); }
+.guide.collapsed { opacity: 0; transform: translateY(8px); pointer-events: none; }
+.chip.error { cursor: pointer; pointer-events: auto; }
+@media (max-width: 720px) {
+  .title { top: calc(8px + env(safe-area-inset-top)); width: 92vw; }
+  .title h1 { font-size: 30px; }
+  .title .subtitle { font-size: 11px; }
+  .status { top: calc(10px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); }
+  .chip { font-size: 11px; padding: 5px 9px; }
+  #kaka-btn { left: 50%; top: auto; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 13px 30px; font-size: 16px; }
+  #kaka-btn:active { transform: translateX(-50%) scale(.96); }
+  #guide-toggle { display: block; }
+  .guide { left: 10px; bottom: 54px; max-width: 78vw; }
+  .keys { display: none; }
+  .gesture-indicator { right: 10px; bottom: 76px; }
+  .credit { display: none; }
+  .toast { bottom: 15vh; white-space: nowrap; }
+}

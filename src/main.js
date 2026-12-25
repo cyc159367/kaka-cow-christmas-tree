@@ -18,7 +18,8 @@ const canvas = $('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 const QUALITY = params.get('quality') || 'light';
 const IS_MOBILE = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 720;
-const pixelRatio = Math.min(window.devicePixelRatio || 1, QUALITY === 'high' ? 2 : IS_MOBILE ? 1 : 1.25);
+const MAX_PIXEL_RATIO = Math.min(window.devicePixelRatio || 1, QUALITY === 'high' ? 2 : IS_MOBILE ? 1 : 1.25);
+let pixelRatio = MAX_PIXEL_RATIO;
 renderer.setPixelRatio(pixelRatio);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -98,13 +99,15 @@ tree.setTheme(THEMES[0], true);
 /* ---------------- 布局 ---------------- */
 const baseCam = new THREE.Vector3();
 const lookTarget = new THREE.Vector3(0, 6.9, 0);
+let treeDist = 27, textDist = 27, camDist = 27;
 function layout() {
   const w = window.innerWidth, h = window.innerHeight;
   const aspect = w / h;
   camera.aspect = aspect;
-  // 竖屏时把镜头拉远，保证整棵树都在画面里
-  const dist = aspect >= 1 ? 27 : 27 + (1 / aspect - 1) * 20;
-  baseCam.set(0, 6.3, dist);
+  // 竖屏时把镜头拉远，保证整棵树都在画面里；成字时再拉远到 KAKA COW 整行不被裁
+  treeDist = aspect >= 1 ? 27 : 27 + (1 / aspect - 1) * 20;
+  textDist = Math.min(62, Math.max(treeDist, 26.5 / Math.max(aspect, 0.42)));
+  baseCam.set(0, 6.3, camDist);
   camera.updateProjectionMatrix();
   renderer.setSize(w, h);
   composer.setSize(w, h);
@@ -210,7 +213,7 @@ window.addEventListener('keydown', (e) => {
   else if (e.key === '3') actions.fireworks();
   else if (e.key === 'h' || e.key === 'H') hud.classList.toggle('hidden');
 });
-let drag = null;
+let drag = null, lastTapAt = 0;
 canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, sx: e.clientX, sy: e.clientY, t: performance.now(), t0: performance.now() }; canvas.setPointerCapture(e.pointerId); });
 canvas.addEventListener('pointermove', (e) => {
   if (!drag) return;
@@ -218,25 +221,35 @@ canvas.addEventListener('pointermove', (e) => {
   const dx = (e.clientX - drag.x) / window.innerWidth;
   spin.angle += dx * 4;
   spin.vel = (dx * 4) / Math.max(0.001, (now - drag.t) / 1000);
-  drag = { x: e.clientX, t: now };
+  drag.x = e.clientX; drag.t = now;
 });
 canvas.addEventListener('pointerup', (e) => {
-  const wasTap = drag && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 7 && performance.now() - drag.t0 < 450;
+  const wasTap = drag && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 10 && performance.now() - drag.t0 < 450;
   drag = null;
-  if (wasTap) actions.kaka();
+  if (wasTap) {
+    const now = performance.now();
+    if (now - lastTapAt < 380) { fireworks.launch(2); toast('✦'); lastTapAt = 0; }
+    else { actions.kaka(); lastTapAt = now; }
+  }
   if (Math.abs(spin.vel) > 0.01) spin.dir = Math.sign(spin.vel);
   spin.target = spin.dir * SPIN;
 });
+canvas.addEventListener('pointercancel', () => { drag = null; });
 
 document.getElementById('kaka-btn')?.addEventListener('click', () => actions.kaka());
+const guideEl = $('guide');
+if (IS_MOBILE) guideEl?.classList.add('collapsed');
+$('guide-toggle')?.addEventListener('click', () => guideEl?.classList.toggle('collapsed'));
+setTimeout(() => $('loader')?.classList.add('done'), 900);
 
 /* ---------------- 启动 ---------------- */
 if (params.has('formed')) tree.setFormImmediate(1);
 if (params.has('snow')) snow.toggle();
 if (params.has('theme')) { for (let i = 0; i < Number(params.get('theme')); i++) actions.nextTheme(); }
 if (!params.has('nocam')) {
-  const gc = new GestureController({ video: $('video'), onStatus: setStatus, onGesture, onCandidate, onHand });
+  const gc = new GestureController({ video: $('video'), onStatus: setStatus, onGesture, onCandidate, onHand, minIntervalMs: IS_MOBILE ? 66 : 33 });
   gc.start();
+  camStatus.addEventListener('click', () => { if (camStatus.classList.contains('error')) gc.start(); });
 } else {
   setStatus('error', '未开启摄像头（键盘/鼠标模式）');
 }
@@ -248,9 +261,25 @@ const invQ = new THREE.Quaternion();
 const glowCol = new THREE.Color();
 const tmpTheme = new THREE.Color();
 
+let fpsEma = 60, fpsCheckAt = 0;
 function frame() {
-  const dt = Math.min(clock.getDelta(), 0.05);
+  const rawDt = clock.getDelta();
+  const dt = Math.min(rawDt, 0.05);
   time += dt;
+  // 动态分辨率：持续掉帧就降像素比保流畅，恢复了再升回去（粒子数不变）
+  if (rawDt > 0 && rawDt < 0.5) fpsEma = fpsEma * 0.95 + (1 / rawDt) * 0.05;
+  if (time > fpsCheckAt + 2.5) {
+    fpsCheckAt = time;
+    let next = pixelRatio;
+    if (fpsEma < 42 && pixelRatio > 0.7) next = Math.max(0.7, pixelRatio - 0.15);
+    else if (fpsEma > 57 && pixelRatio < MAX_PIXEL_RATIO) next = Math.min(MAX_PIXEL_RATIO, pixelRatio + 0.15);
+    if (next !== pixelRatio) {
+      pixelRatio = next;
+      renderer.setPixelRatio(pixelRatio);
+      composer.setPixelRatio(pixelRatio);
+      layout();
+    }
+  }
 
   // 旋转：手在画面一侧时按那一侧的方向转；手在中间或不在画面里时，慢慢回到自动旋转
   // 树（以及散开的星云）绕竖直轴整体旋转；镜头固定不动，背景不会跟着转
@@ -275,7 +304,11 @@ function frame() {
     spin.angle += spin.vel * dt;
   }
   tree.group.rotation.y = spin.angle;
+  const wantDist = kakaSeq.active ? textDist : treeDist;
+  camDist += (wantDist - camDist) * (1 - Math.exp(-dt * 2.2));
+  baseCam.set(0, 6.3, camDist);
   camera.position.copy(baseCam);
+  bloom.strength += ((kakaSeq.active ? 0.72 : 0.55) - bloom.strength) * (1 - Math.exp(-dt * 3));
   camera.lookAt(lookTarget);
 
   tree.update(dt, time);

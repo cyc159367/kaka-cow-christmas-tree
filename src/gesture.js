@@ -58,7 +58,10 @@ export function classify(result) {
 }
 
 export class GestureController {
-  constructor({ video, onStatus, onGesture, onCandidate, onHand }) {
+  constructor({ video, onStatus, onGesture, onCandidate, onHand, minIntervalMs = 0 }) {
+    this.minIntervalMs = minIntervalMs;
+    this.lastProcessAt = 0;
+    this.starting = false;
     this.video = video;
     this.onStatus = onStatus;
     this.onGesture = onGesture;
@@ -71,6 +74,8 @@ export class GestureController {
   }
 
   async start() {
+    if (this.starting || this.recognizer) return;
+    this.starting = true;
     try {
       this.onStatus('loading', '正在加载手势识别…');
       const base = new URL('./', document.baseURI).href;
@@ -103,8 +108,8 @@ export class GestureController {
     } catch (e) {
       console.error(e);
       const denied = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
-      this.onStatus('error', denied ? '摄像头权限被拒绝，可用键盘和鼠标操作' : '手势识别启动失败，可用键盘和鼠标操作');
-    }
+      this.onStatus('error', denied ? '摄像头权限被拒绝，点这里重试，或直接点画面成字' : '手势识别启动失败，点这里重试');
+    } finally { this.starting = false; }
   }
 
   loop() {
@@ -119,7 +124,10 @@ export class GestureController {
 
   process() {
     if (!this.recognizer || this.video.readyState < 2 || document.hidden) return;
-    let ts = performance.now();
+    const nowMs = performance.now();
+    if (nowMs - this.lastProcessAt < this.minIntervalMs) return;
+    this.lastProcessAt = nowMs;
+    let ts = nowMs;
     if (ts <= this.lastTs) ts = this.lastTs + 1;
     this.lastTs = ts;
     const result = this.recognizer.recognizeForVideo(this.video, ts);
