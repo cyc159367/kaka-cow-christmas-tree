@@ -79,22 +79,38 @@ export class GestureController {
     try {
       this.onStatus('loading', '正在加载手势识别…');
       const base = new URL('./', document.baseURI).href;
-      const vision = await FilesetResolver.forVisionTasks(base + 'mediapipe');
-      const model = { modelAssetPath: base + 'models/gesture_recognizer.task' };
-      const opts = (delegate) => ({
-        baseOptions: { ...model, delegate },
-        runningMode: 'VIDEO',
-        numHands: 1,
-        minHandDetectionConfidence: 0.6,
-        minHandPresenceConfidence: 0.55,
-        minTrackingConfidence: 0.5,
-      });
-      try {
-        this.recognizer = await GestureRecognizer.createFromOptions(vision, opts('GPU'));
-      } catch (e) {
-        console.warn('GPU 识别不可用，改用 CPU', e);
-        this.recognizer = await GestureRecognizer.createFromOptions(vision, opts('CPU'));
+      // 本地文件优先（电脑版离线可用）；GitHub Pages 上没有模型文件时走 CDN
+      const MODEL_CDN = 'https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task';
+      const sources = [
+        { wasm: base + 'mediapipe', model: base + 'models/gesture_recognizer.task' },
+        { wasm: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm', model: MODEL_CDN },
+        { wasm: 'https://fastly.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm', model: MODEL_CDN },
+        { wasm: 'https://gcore.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm', model: MODEL_CDN },
+      ];
+      let lastErr = null;
+      for (const src of sources) {
+        try {
+          const vision = await FilesetResolver.forVisionTasks(src.wasm);
+          const opts = (delegate) => ({
+            baseOptions: { modelAssetPath: src.model, delegate },
+            runningMode: 'VIDEO',
+            numHands: 1,
+            minHandDetectionConfidence: 0.6,
+            minHandPresenceConfidence: 0.55,
+            minTrackingConfidence: 0.5,
+          });
+          try {
+            this.recognizer = await GestureRecognizer.createFromOptions(vision, opts('GPU'));
+          } catch (e) {
+            this.recognizer = await GestureRecognizer.createFromOptions(vision, opts('CPU'));
+          }
+          break;
+        } catch (e) {
+          lastErr = e;
+          console.warn('手势模型来源不可用，换下一个', src.wasm, e);
+        }
       }
+      if (!this.recognizer) throw lastErr || new Error('gesture model load failed');
 
       this.onStatus('loading', '正在打开摄像头…');
       const stream = await navigator.mediaDevices.getUserMedia({

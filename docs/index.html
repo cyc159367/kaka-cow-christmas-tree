@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#02040a" />
+    <meta name="description" content="KAKA COW 手势粒子圣诞树：张开手掌，粒子汇聚成 KAKA COW" />
+    <title>KAKA COW · 手势圣诞树</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <script type="module" crossorigin src="./assets/index-Be7Wob5L.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DC_1AZmO.css">
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+    <div id="loader"><div class="loader-star">✦</div><p>KAKA COW</p></div>
+    <!-- 摄像头画面只用于本地识别，不显示在页面上 -->
+    <video id="video" playsinline muted hidden></video>
+
+    <div id="hud">
+      <header class="title">
+        <h1>Merry Christmas</h1>
+        <p class="subtitle">K A K A &nbsp;C O W</p>
+      </header>
+
+      <button id="guide-toggle" type="button" aria-label="手势指南">指南</button>
+      <aside class="guide" id="guide">
+        <div class="guide-row" data-g="FIST"><span class="ico">✊</span><span>握拳 · 聚成圣诞树</span></div>
+        <div class="guide-row" data-g="OPEN"><span class="ico">🖐️</span><span>张开手掌 · 散开成 KAKA COW</span></div>
+        <div class="guide-row" data-g="GRAB"><span class="ico">↔️</span><span>手放在画面左 / 右侧 · 旋转</span></div>
+        <div class="guide-row" data-g="ONE"><span class="ico">☝️</span><span>一根手指 · 换配色</span></div>
+        <div class="guide-row" data-g="TWO"><span class="ico">✌️</span><span>两根手指 · 下雪 / 停雪</span></div>
+        <div class="guide-row" data-g="THREE"><span class="ico">🤟</span><span>三根手指 · 烟花表演 开 / 关</span></div>
+        <p class="keys">空格/点击 成字 · 双击 烟花 · 拖动旋转 · 1/2/3 换配色/雪/烟花 · H 隐藏面板</p>
+      </aside>
+
+      <div class="status">
+        <span id="cam-status" class="chip loading"><i></i><b>正在加载手势识别…</b></span>
+        <span id="theme-chip" class="chip theme"><b>经典红金</b></span>
+      </div>
+
+      <div id="gesture-indicator" class="gesture-indicator">
+        <span class="g-ico"></span>
+        <span class="g-name"></span>
+      </div>
+
+      <button id="kaka-btn" type="button">✦ KAKA COW</button>
+      <div class="credit">Based on Soft1919/gesture-christmas-tree (MIT)</div>
+      <div id="toast" class="toast"></div>
+
+    </div>
+
+  </body>
+</html>
